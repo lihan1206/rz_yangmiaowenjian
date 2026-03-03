@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: yamiao_db
+    environment:
+      POSTGRES_USER: yamiao
+      POSTGRES_PASSWORD: yamiao_password
+      POSTGRES_DB: yamiao_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5427:5432" # Changed from 5432 to 5427 to avoid conflict
+
+  storage:
+    image: minio/minio
+    container_name: yamiao_storage
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadminpassword
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9027:9000" # MinIO API
+      - "9028:9001" # MinIO Console
+
+  backend:
+    build: ./backend
+    container_name: yamiao_backend
+    environment:
+      - DATABASE_URL=postgresql://yamiao:yamiao_password@db/yamiao_db
+      - MINIO_ENDPOINT=storage:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadminpassword
+    depends_on:
+      - db
+      - storage
+    ports:
+      - "8207:8000"
+
+  frontend:
+    build: ./frontend
+    container_name: yamiao_frontend
+    depends_on:
+      - backend
+    ports:
+      - "9007:80"
+
+volumes:
+  postgres_data:
+  minio_data:
